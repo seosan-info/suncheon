@@ -9,20 +9,20 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="순천 생활정보 한 장 — 병의원·마트·놀이터부터 축제·공연까지">
 <meta property="og:description" content="순천시 1,733곳 + 축제·공연 34건 + 버스노선표. 2026년 12월 10일 기준 공개 자료로 확인해 정리했습니다.">
-<meta property="og:url" content="https://seosan-info.github.io/jeonnam/suncheon/">
+<meta property="og:url" content="https://seosan-info.github.io/suncheon/">
 <meta property="og:site_name" content="순천시 생활정보">
-<meta property="og:image" content="https://seosan-info.github.io/jeonnam/suncheon/og.jpg">
-<meta property="og:image:secure_url" content="https://seosan-info.github.io/jeonnam/suncheon/og.jpg">
+<meta property="og:image" content="https://seosan-info.github.io/suncheon/og.jpg">
+<meta property="og:image:secure_url" content="https://seosan-info.github.io/suncheon/og.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="햇살 좋은 산책로를 가족이 걷는 일러스트 — 순천시 생활정보">
 <meta property="og:locale" content="ko_KR">
-<link rel="canonical" href="https://seosan-info.github.io/jeonnam/suncheon/">
+<link rel="canonical" href="https://seosan-info.github.io/suncheon/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="순천 생활정보 한 장 — 병의원·마트·놀이터부터 축제·공연까지">
 <meta name="twitter:description" content="순천시 1,733곳 + 축제·공연 34건 + 버스노선표. 2026년 12월 10일 기준 공개 자료로 확인해 정리했습니다.">
-<meta name="twitter:image" content="https://seosan-info.github.io/jeonnam/suncheon/og.jpg">
+<meta name="twitter:image" content="https://seosan-info.github.io/suncheon/og.jpg">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2283,10 +2283,16 @@ function busCard(title, badge, inner){
 }
 function busCount(sub){
   if (sub === 'inter') return TERM_ROUTES.length;
-  return BUS.city_to.length + BUS.city_back.length + BUS.medical.length;
+  return (BUS.city || []).length;
 }
 function renderBus(){ if (state.sub === 'inter') renderInter(); else renderCity(); }
 
+/* 시내버스 노선표 행의 ⭐ — 담으면 즐겨찾기 화면에 첫차·막차 카드로 보인다 */
+function busFavBtn(no){
+  const on = isFav('cbus:' + no);
+  return `<button type="button" class="snfav" data-fav="cbus:${no}" aria-pressed="${on}"`
+    + ` title="${no}번 시내버스 즐겨찾기" aria-label="${no}번 시내버스 즐겨찾기 ${on ? '해제' : '추가'}">${on ? '★' : '☆'}</button>`;
+}
 function renderCity(){
   el.count.innerHTML = '';   /* 버스 탭은 상단 요약 문구 없이 '최종 업데이트'만 */
   const n = BUS.city.length;
@@ -2295,7 +2301,7 @@ function renderCity(){
       `<div class="xtables"><div class="xtbox">
          <p class="xthead"><span class="xdir go">노선</span><span class="xpath">국가대중교통정보센터(TAGO) 순천시(36030) · 첫차·막차는 기점 출발 기준</span><span class="tcnt">${n}개</span></p>
          <table class="xtab ct"><thead><tr><th>노선</th><th>기점 → 종점</th><th>첫차</th><th>막차</th></tr></thead>
-           <tbody>${BUS.city.map(r => `<tr><td class="xt0"><b>${r.no}</b></td><td class="xc">${r.from}<span class="xvia">→ ${r.to}</span></td><td class="xt0">${r.first}</td><td class="xt0">${r.last}</td></tr>`).join('')}</tbody></table>
+           <tbody>${BUS.city.map(r => `<tr><td class="xt0">${busFavBtn(r.no)}<b>${r.no}</b></td><td class="xc">${r.from}<span class="xvia">→ ${r.to}</span></td><td class="xt0">${r.first}</td><td class="xt0">${r.last}</td></tr>`).join('')}</tbody></table>
          <p class="bnote">정류장별 실제 도착 시각은 아래 '지금 오는 버스'와 정류장 지도에서 확인하세요.</p>
        </div></div>`);
   nstopBind();
@@ -2874,28 +2880,30 @@ function decorateCards(){
 let _cityRoutes = null;
 function cityRouteList(){
   if (_cityRoutes) return _cityRoutes;
-  const vias = {}, order = [];
-  [BUS.city_to, BUS.city_back, BUS.medical].forEach(rows => rows.forEach(r => {
-    const raw = String(r.no == null ? '' : r.no).trim();
-    if (!/^\d+\*?$/.test(raw)) return;
-    const k = raw.replace(/\*/g, '');
-    if (!ROUTE_SET.has(k)) return;
-    if (!vias[k]){ vias[k] = []; order.push(k); }
-    const v = String(r.via || '').trim();
-    if (v && vias[k].indexOf(v) < 0 && vias[k].length < 3) vias[k].push(v);
-  }));
-  order.sort((a, b) => (+a) - (+b));
-  _cityRoutes = order.map(k => ({ no: k, via: vias[k].join(' · ') }));
+  const seen = {}, out = [];
+  (BUS.city || []).forEach(r => {
+    const no = String(r.no == null ? '' : r.no).trim();
+    if (!no || seen[no]) return;
+    seen[no] = 1;
+    out.push({ no: no, via: [r.from, r.to].filter(Boolean).join(' → '), first: r.first || '', last: r.last || '' });
+  });
+  out.sort((a, b) => ((parseInt(a.no, 10) || 0) - (parseInt(b.no, 10) || 0)) || a.no.localeCompare(b.no));
+  _cityRoutes = out;
   return _cityRoutes;
 }
 function cityRouteCard(r){
+  const via = r.dest || r.via || '';
+  const fl = (r.first || r.last)
+    ? `<div class="badges"><span class="badge">첫차 ${r.first || '—'}</span><span class="badge">막차 ${r.last || '—'}</span></div>`
+    : '';
   return `<article class="card" data-cat="busroute" data-g="city" style="--c:#2f6b8f;--tint:#e8f1f6">
     <div class="card-top">
       <span class="ico">${svg('bus')}</span>
       <div class="card-id"><h3>${r.no}번 시내버스</h3><span class="chip">시내버스 · 순천</span></div>
       ${favBtn('cbus:' + r.no)}
     </div>
-    ${r.via ? `<p class="desc">${r.via} 경유</p>` : ''}
+    ${fl}
+    ${via ? `<p class="desc">${via} 경유</p>` : ''}
     <div class="acts"><button class="btn solid" type="button" data-route="${r.no}">${svg('pin')}노선도</button>${liveBtn(r.no, 'btn')}</div>
   </article>`;
 }
