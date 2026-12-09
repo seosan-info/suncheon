@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>모바일 폭 검증 (412·384)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#e9eef1;font:13px/1.45 system-ui,sans-serif;color:#123}
+.frame{display:inline-block;vertical-align:top;margin:6px}
+.cap{font-weight:700;padding:2px 2px 4px}
+iframe{width:412px;height:960px;border:1px solid #8a949b;background:#fff;display:block}
+#w384 iframe{width:384px;height:960px}
+pre{white-space:pre-wrap;background:#fff;padding:10px;margin:0;border:1px solid #8a949b;width:520px;font:12px/1.5 ui-monospace,monospace}
+</style></head>
+<body>
+<div id="w412" class="frame"><div class="cap">412px</div><iframe id="f412" title="412px 검증"></iframe></div>
+<div id="w384" class="frame"><div class="cap">384px</div><iframe id="f384" title="384px 검증"></iframe></div>
+<div class="frame"><div class="cap">측정 결과</div><pre id="res">측정 중…</pre></div>
+<script>
+var LOG = [];
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function waitFor(f, ms){
+  var t0 = Date.now();
+  return (function loop(){
+    try {
+      var d = f.contentDocument;
+      if (d && d.readyState === 'complete' && d.querySelector('[role=tab]')) return Promise.resolve(d);
+    } catch(e){}
+    if (Date.now() - t0 > ms) return Promise.reject(new Error('timeout ' + f.id));
+    return sleep(150).then(loop);
+  })();
+}
+function measure(d, w){
+  var de = d.documentElement, t = d.querySelector('.xtab.rtt');
+  var cells = [].slice.call(d.querySelectorAll('.xtab.rtt th, .xtab.rtt td'));
+  var btns = [].slice.call(d.querySelectorAll('.xtab.rtt tbody td.xrt .rtbtn'));
+  var out = {
+    width: w,
+    viewportClientWidth: de.clientWidth,
+    documentScrollWidth: de.scrollWidth,
+    documentOverflowPx: de.scrollWidth - de.clientWidth,
+    bodyOverflowPx: d.body.scrollWidth - de.clientWidth,
+    mainOverflowPx: (d.querySelector('main') ? d.querySelector('main').scrollWidth - de.clientWidth : null),
+    tableScrollWidth: t ? Math.round(t.scrollWidth) : null,
+    tableClientWidth: t ? Math.round(t.clientWidth) : null,
+    tableRightPx: t ? Math.round(t.getBoundingClientRect().right) : null,
+    rows: d.querySelectorAll('.xtab.rtt tbody tr').length,
+    routeButtons: btns.length,
+    cellsClipped: cells.filter(function(c){ return c.scrollWidth > c.clientWidth + 1; })
+                       .map(function(c){ return c.textContent.trim().slice(0, 16) + ' (' + c.scrollWidth + '>' + c.clientWidth + ')'; }),
+    buttonsOutsideCell: btns.filter(function(b){
+      var r = b.getBoundingClientRect(), cr = b.closest('td').getBoundingClientRect();
+      return r.right > cr.right + 0.5 || r.left < cr.left - 0.5;
+    }).length,
+    firstRowButtonRect: btns[0] ? (function(r){ return {w: Math.round(r.width), h: Math.round(r.height)}; })(btns[0].getBoundingClientRect()) : null
+  };
+  return out;
+}
+async function run(id, w){
+  var f = document.getElementById(id);
+  f.src = './?notrack=1';
+  var d = await waitFor(f, 25000);
+  var errs = [];
+  d.defaultView.addEventListener('error', function(e){ errs.push('error: ' + e.message); });
+  d.defaultView.addEventListener('unhandledrejection', function(e){ errs.push('rejection: ' + (e.reason && e.reason.message || e.reason)); });
+  var tab = [].slice.call(d.querySelectorAll('[role=tab]')).filter(function(b){ return b.textContent.indexOf('버스노선표') > -1; })[0];
+  tab.click();
+  await sleep(700);
+  var acc = [].slice.call(d.querySelectorAll('.acc-h')).filter(function(b){ return b.textContent.indexOf('시내버스') > -1; })[0];
+  acc.click();
+  await sleep(1200);
+  var r = measure(d, w);
+  r.consoleErrors = errs;
+  /* 표가 화면 가운데 오도록 스크롤 */
+  var t = d.querySelector('.xtab.rtt');
+  if (t){ d.defaultView.scrollTo(0, t.getBoundingClientRect().top + d.defaultView.scrollY - 150); }
+  await sleep(400);
+  return r;
+}
+(async function(){
+  try {
+    var a = await run('f412', 412);
+    var b = await run('f384', 384);
+    document.getElementById('res').textContent = JSON.stringify([a, b], null, 1);
+    window.__vw = [a, b];
+  } catch(e){
+    document.getElementById('res').textContent = 'ERROR ' + e.message;
+    window.__vw = {error: String(e)};
+  }
+})();
+</script>
+</body></html>
