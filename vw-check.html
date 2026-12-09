@@ -55,7 +55,7 @@ function measure(d, w){
 }
 async function run(id, w){
   var f = document.getElementById(id);
-  f.src = './?notrack=1';
+  f.src = './?notrack=1&cb=' + Date.now();
   var d = await waitFor(f, 25000);
   var errs = [];
   d.defaultView.addEventListener('error', function(e){ errs.push('error: ' + e.message); });
