@@ -954,6 +954,16 @@ button.ndir-nm::after{content:"\1F4CD";margin-left:3px;font-size:9.5px;vertical-
 .xtab .sn.fv{background:linear-gradient(180deg,#f2b13f,#dc9315);color:#fff;box-shadow:0 1px 3px rgba(170,110,10,.28);font-weight:800}
 .xtab .sn.fv.peak{background:linear-gradient(180deg,#e79f24,#c27a0b)}
 .xtab td.xno{white-space:nowrap}
+.xtab.ct th.thrt{text-align:right;padding-right:7px}
+.xtab.ct th.thrt,.xtab.ct td.xrt{width:48px}
+.xtab.ct td.xrt{text-align:right;padding:4px 7px 4px 2px;white-space:nowrap}
+.xtab.rtt th:nth-child(4),.xtab.rtt td:nth-child(4){width:52px}
+@media(max-width:600px){
+  .xtab.ct th.thrt,.xtab.ct td.xrt{width:40px}
+  .xtab.ct td.xrt{padding:4px 4px 4px 1px}
+  .xtab.rtt th:nth-child(4),.xtab.rtt td:nth-child(4){width:46px}
+}
+@media(hover:hover){.xtab td.xrt .rtbtn:hover{background:var(--green);border-color:var(--green);color:#fff}}
 @media(hover:hover){.xtab .sn.rlink:hover{background:var(--green);color:#fff;box-shadow:0 2px 7px rgba(31,107,82,.3)}}
 
 /* ── 모달 실시간 버스 상태줄 · 🚌 마커 ─────────────────────────── */
@@ -2248,7 +2258,7 @@ function rnoCell(no){
   const known = ROUTE_SET.has(num);
   const on = isFav('cbus:' + num);
   const tv = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const star = '<button type="button" class="snfav" data-fav="cbus:' + num + '" data-route="' + num + '"'
+  const star = '<button type="button" class="snfav" data-fav="cbus:' + num + '"'
     + ' aria-pressed="' + on + '" title="' + num + '번 시내버스 즐겨찾기"'
     + ' aria-label="' + num + '번 시내버스 즐겨찾기 ' + (on ? '해제' : '추가') + '">' + (on ? '★' : '☆') + '</button>';
   return star + '<button type="button" class="sn rlink' + (peak ? ' peak' : '') + (known ? '' : ' unk') + (on ? ' fv' : '') + '"'
@@ -2287,6 +2297,13 @@ function busCount(sub){
 }
 function renderBus(){ if (state.sub === 'inter') renderInter(); else renderCity(); }
 
+/* 시내버스 노선표 행의 '노선도' — 누르면 노선도 모달(정류장 지도·실시간 위치)이 열린다 */
+function busRouteBtn(no){
+  if (!routeKey(no)) return '';
+  return `<button type="button" class="rtbtn" data-route="${no}"`
+    + ` title="${no}번 노선 정류장 지도·실시간 버스 위치" aria-label="${no}번 노선도 보기">노선도</button>`;
+}
+
 /* 시내버스 노선표 행의 ⭐ — 담으면 즐겨찾기 화면에 첫차·막차 카드로 보인다 */
 function busFavBtn(no){
   const on = isFav('cbus:' + no);
@@ -2300,8 +2317,8 @@ function renderCity(){
     + busCard('순천 시내버스 노선 첫차·막차', n + '개 노선',
       `<div class="xtables"><div class="xtbox">
          <p class="xthead"><span class="xdir go">노선</span><span class="xpath">국가대중교통정보센터(TAGO) 순천시(36030) · 첫차·막차는 기점 출발 기준</span><span class="tcnt">${n}개</span></p>
-         <table class="xtab ct"><thead><tr><th>노선</th><th>기점 → 종점</th><th>첫차</th><th>막차</th></tr></thead>
-           <tbody>${BUS.city.map(r => `<tr><td class="xt0">${busFavBtn(r.no)}<b>${r.no}</b></td><td class="xc">${r.from}<span class="xvia">→ ${r.to}</span></td><td class="xt0">${r.first}</td><td class="xt0">${r.last}</td></tr>`).join('')}</tbody></table>
+         <table class="xtab ct rtt"><thead><tr><th>노선</th><th>기점 → 종점</th><th>첫차</th><th>막차</th><th class="thrt">노선도</th></tr></thead>
+           <tbody>${BUS.city.map(r => `<tr><td class="xt0">${busFavBtn(r.no)}<b>${r.no}</b></td><td class="xc">${r.from}<span class="xvia">→ ${r.to}</span></td><td class="xt0">${r.first}</td><td class="xt0">${r.last}</td><td class="xrt">${busRouteBtn(r.no)}</td></tr>`).join('')}</tbody></table>
          <p class="bnote">정류장별 실제 도착 시각은 아래 '지금 오는 버스'와 정류장 지도에서 확인하세요.</p>
        </div></div>`);
   nstopBind();
