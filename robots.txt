@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://seosan-info.github.io/suncheon/sitemap.xml
